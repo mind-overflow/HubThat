@@ -22,10 +22,14 @@ PvP) and Multiverse-Core support.
 Full configuration information and setup guide can be found
 on the official [SpigotMC forum thread](https://www.spigotmc.org/resources/hubthat.1166/).
 
-## Building from source
+`/spawn <world>` requires `hubthat.spawn.anotherworld`, even with `hubthat.nospawndelay`. Admins and the console can use `/hub <player>` and `/spawn <world> <player>` with the corresponding `.others` permissions. These commands bypass the countdown and replace the target's pending teleport.
 
-- clone the git repository
-- move into the cloned directory
-- run `mvn clean package`
+## Compatibility
 
-The compiled JAR file will be located in the `/target` directory.
+HubThat targets Spigot and Paper from Minecraft 1.8 onward (where server builds exist). It ships one Java 8 JAR compiled against the Spigot **1.8** API, with no Paper-only dependency. Run the server on the Java version required by that specific release, not necessarily Java 8. `api-version: '1.13'` tells newer servers not to apply legacy material remapping; pre-1.13 servers ignore it.
+
+## Building and testing
+
+Use Maven 3.9+ with JDK 8 or newer and run `mvn clean verify`. The JAR is written to `target/`. Release versions come from `pom.xml`; building does not increment a counter or modify tracked files.
+
+Drone runs the unit tests on Java 8 and 25. Before releasing, try the built JAR on a legacy server and a modern one: check startup, `/hub`, `/spawn`, `/worldtp`, and retrying a delayed teleport immediately after moving.

@@ -5,11 +5,11 @@ import wtf.beatrice.hubthat.completers.InfoCompleter;
 import wtf.beatrice.hubthat.completers.SpawnCompleter;
 import wtf.beatrice.hubthat.listeners.PlayerChatListener;
 import wtf.beatrice.hubthat.listeners.PlayerJoinListener;
-import wtf.beatrice.hubthat.listeners.PlayerMoveListener;
 import wtf.beatrice.hubthat.listeners.PlayerRespawnListener;
+import wtf.beatrice.hubthat.listeners.TeleportLifecycleListener;
+import wtf.beatrice.hubthat.teleport.TeleportService;
 import wtf.beatrice.hubthat.utils.ConfigEntry;
 import wtf.beatrice.hubthat.utils.Debugger;
-import wtf.beatrice.hubthat.utils.TeleportUtils;
 import wtf.beatrice.hubthat.utils.files.FileUtils;
 import wtf.beatrice.hubthat.utils.files.OldConfigConversion;
 import wtf.beatrice.hubthat.utils.metrics.Metrics;
@@ -29,6 +29,7 @@ public class HubThat extends JavaPlugin
     // Initializing needed variables.
     public static Logger logger;
     private PluginManager pluginManager;
+    private TeleportService teleports;
     public UpdateChecker updateChecker;
     private static HubThat instance;
 
@@ -58,25 +59,21 @@ public class HubThat extends JavaPlugin
         FileUtils fileUtilsInstance = new FileUtils(this);
         // todo: ^ this is bad, utils should not be instantiated.
 
+        teleports = new TeleportService(this);
+        TeleportCommand teleportCommand = new TeleportCommand(getServer(), teleports);
         HubThatCommand hubThatCommandInstance = new HubThatCommand(this);
-        HubCommand hubCommandInstance = new HubCommand(this);
-        SpawnCommand spawnCommandInstance = new SpawnCommand(this);
         SetSpawnCommand setSpawnCommandInstance = new SetSpawnCommand(this);
         WorldListCommand worldListCommandInstance = new WorldListCommand(this);
-        WorldTpCommand worldTpCommandInstance = new WorldTpCommand(this);
 
-        // We need to instantiate Utils classes because they need to access the plugin instance.
-        // todo: this is bad, utils should not be instantiated.
-        TeleportUtils teleportUtilsInstance = new TeleportUtils(this);
         updateChecker = new UpdateChecker(this);
         debugger.sendDebugMessage(Level.INFO, "Classes loaded!");
 
         // Register Listeners
         debugger.sendDebugMessage(Level.INFO, "Registering listeners...");
-        pluginManager.registerEvents(new PlayerJoinListener(this), this);
-        pluginManager.registerEvents(new PlayerMoveListener(), this);
+        pluginManager.registerEvents(new PlayerJoinListener(this, teleports), this);
+        pluginManager.registerEvents(new TeleportLifecycleListener(teleports), this);
         pluginManager.registerEvents(new PlayerChatListener(this), this);
-        pluginManager.registerEvents(new PlayerRespawnListener(this), this);
+        pluginManager.registerEvents(new PlayerRespawnListener(teleports), this);
 
 
         debugger.sendDebugMessage(Level.INFO, "Listeners registered!");
@@ -87,11 +84,11 @@ public class HubThat extends JavaPlugin
         getCommand("hubthat").setExecutor(hubThatCommandInstance);
         getCommand("hubthat").setTabCompleter(new InfoCompleter());
 
-        getCommand("hub").setExecutor(hubCommandInstance);
+        getCommand("hub").setExecutor(teleportCommand);
 
         getCommand("sethub").setExecutor(new SetHubCommand());
 
-        getCommand("spawn").setExecutor(spawnCommandInstance);
+        getCommand("spawn").setExecutor(teleportCommand);
         getCommand("spawn").setTabCompleter(new SpawnCompleter());
 
         getCommand("setspawn").setExecutor(setSpawnCommandInstance);
@@ -99,7 +96,7 @@ public class HubThat extends JavaPlugin
 
         getCommand("worldlist").setExecutor(worldListCommandInstance);
 
-        getCommand("worldtp").setExecutor(worldTpCommandInstance);
+        getCommand("worldtp").setExecutor(teleportCommand);
         getCommand("worldtp").setTabCompleter(new SpawnCompleter());
 
         debugger.sendDebugMessage(Level.INFO, "Commands registered!");
@@ -134,6 +131,7 @@ public class HubThat extends JavaPlugin
     {
         debugger.sendDebugMessage(Level.WARNING, "---[ DEBUGGER IS ENABLED! ]---");
         debugger.sendDebugMessage(Level.WARNING, "---[ DISABLING PLUGIN ]---");
+        if (teleports != null) teleports.cancelAll();
         getServer().getScheduler().cancelTasks(this);
         logger.log(Level.INFO, getDescription().getName() + " unloaded!");
         debugger.sendDebugMessage(Level.WARNING, "---[ PLUGIN DISABLED ]---");

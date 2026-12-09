@@ -74,8 +74,6 @@ public class FileUtils
             PluginCache.updateChecker = false;
         }
 
-        PluginCache.invisibilityFix = config.getBoolean(ConfigEntry.INVISIBILITY_FIX.path);
-        PluginCache.sendJoinTpMessage = config.getBoolean(ConfigEntry.TELEPORTATION_TP_MESSAGE_ON_JOIN.path);
     }
 
     // Only reload the needed File.

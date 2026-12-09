@@ -1,11 +1,10 @@
 package wtf.beatrice.hubthat.listeners;
 
 import wtf.beatrice.hubthat.HubThat;
-import wtf.beatrice.hubthat.commands.HubCommand;
+import wtf.beatrice.hubthat.teleport.TeleportService;
 import wtf.beatrice.hubthat.utils.ConfigEntry;
 import wtf.beatrice.hubthat.utils.Debugger;
 import wtf.beatrice.hubthat.utils.MessageUtils;
-import wtf.beatrice.hubthat.utils.PluginCache;
 import wtf.beatrice.hubthat.utils.files.FileUtils;
 import org.bukkit.GameMode;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -22,9 +21,11 @@ public class PlayerJoinListener implements Listener
     private final Debugger debugger = new Debugger(getClass().getName());
 
     private final HubThat plugin;
-    public PlayerJoinListener(HubThat givenPlugin)
+    private final TeleportService teleports;
+    public PlayerJoinListener(HubThat plugin, TeleportService teleports)
     {
-        plugin = givenPlugin;
+        this.plugin = plugin;
+        this.teleports = teleports;
     }
 
     // Call EventHandler and start listening to joining players.
@@ -85,15 +86,8 @@ public class PlayerJoinListener implements Listener
         // Check if we have to teleport the player to the Hub on join.
         if(configYaml.getBoolean(ConfigEntry.TELEPORTATION_TP_HUB_ON_JOIN.path))
         {
-
-            if(configYaml.getBoolean(ConfigEntry.MULTIVERSE_BYPASS.path))
-            {
-                plugin.getServer().getScheduler().runTaskLater(plugin, ()-> HubCommand.teleportToHub(player, player, PluginCache.sendJoinTpMessage), 10L);
-            }
-            else
-            {
-                HubCommand.teleportToHub(player, player, PluginCache.sendJoinTpMessage);
-            }
+            long deferTicks = configYaml.getBoolean(ConfigEntry.MULTIVERSE_BYPASS.path) ? 11L : 1L;
+            teleports.joined(player, deferTicks, configYaml.getBoolean(ConfigEntry.TELEPORTATION_TP_MESSAGE_ON_JOIN.path));
         }
     }
 }

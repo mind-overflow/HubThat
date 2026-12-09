@@ -10,6 +10,8 @@ public enum LocalizedMessage
 
     ERROR_ALREADY_TELEPORTING("error.already-teleporting"),
 
+    ERROR_TELEPORT_FAILED("error.teleport-failed"),
+
     ERROR_HUB_NOT_SET("error.hub-not-set"),
 
     ERROR_SPAWN_NOT_SET("error.spawn-not-set"),

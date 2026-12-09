@@ -1,12 +1,16 @@
 kind: pipeline
-name: default
+name: compatibility
 platform:
   os: linux
   arch: arm64
 
 steps:
-  - name: build
-    image: maven:3-eclipse-temurin-17
+  - name: java8
+    image: maven:3.9.11-eclipse-temurin-8
     commands:
-      - mvn install -DskipTests=true -Dmaven.javadoc.skip=true -B -V
-      - mvn test -B
+      - mvn -B -ntp clean verify
+
+  - name: java25
+    image: maven:3.9.11-eclipse-temurin-25
+    commands:
+      - mvn -B -ntp clean verify

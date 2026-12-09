@@ -23,6 +23,16 @@ public class MessageUtils
     }
 
 
+    public static void sendLocalizedMessage(CommandSender sender, LocalizedMessage message, String... replacements)
+    {
+        String text = getLocalizedMessage(message, true);
+        for (int i = 0; i < replacements.length; i += 2)
+        {
+            text = text.replace(replacements[i], replacements[i + 1]);
+        }
+        sender.sendMessage(text);
+    }
+
     // Method to send a colorized message to the CommandSender.
     public static void sendColorizedMessage(CommandSender sender, String message)
     {
