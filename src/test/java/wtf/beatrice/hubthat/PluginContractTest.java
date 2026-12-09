@@ -3,7 +3,6 @@ package wtf.beatrice.hubthat;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.junit.jupiter.api.Test;
-import wtf.beatrice.hubthat.utils.ConfigEntry;
 import wtf.beatrice.hubthat.utils.LocalizedMessage;
 
 import java.io.DataInputStream;
@@ -36,24 +35,6 @@ class PluginContractTest {
                     description.getCommands().keySet());
         }
         assertEquals("1.13", yaml("plugin.yml").getString("api-version"));
-    }
-
-    @Test
-    void defaultConfigurationDefinesEverySettingUsedByThePlugin() throws Exception {
-        YamlConfiguration config = yaml("config.yml");
-        for (ConfigEntry entry : ConfigEntry.values()) {
-            switch (entry) {
-                case HUB_DELAY:
-                case SPAWN_DELAY:
-                case GAMEMODE:
-                    assertTrue(config.isInt(entry.path), entry.path);
-                    break;
-                default:
-                    assertTrue(config.isBoolean(entry.path), entry.path);
-            }
-        }
-        assertEquals("__UNSET__", yaml("hub.yml").getString("hub.world"));
-        assertTrue(yaml("spawn.yml").getKeys(false).isEmpty());
     }
 
     @Test

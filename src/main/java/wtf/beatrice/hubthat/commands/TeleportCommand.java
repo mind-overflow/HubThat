@@ -9,19 +9,20 @@ import org.bukkit.entity.Player;
 import wtf.beatrice.hubthat.teleport.TeleportService;
 import wtf.beatrice.hubthat.teleport.TeleportService.Mode;
 import wtf.beatrice.hubthat.utils.LocalizedMessage;
+import wtf.beatrice.hubthat.utils.MessageUtils;
 import wtf.beatrice.hubthat.utils.Permissions;
 
 import java.util.function.Predicate;
 
-import static wtf.beatrice.hubthat.utils.MessageUtils.sendLocalizedMessage;
-
 public final class TeleportCommand implements CommandExecutor {
     private final Server server;
     private final TeleportService teleports;
+    private final MessageUtils messages;
 
-    public TeleportCommand(Server server, TeleportService teleports) {
+    public TeleportCommand(Server server, TeleportService teleports, MessageUtils messages) {
         this.server = server;
         this.teleports = teleports;
+        this.messages = messages;
     }
 
     @Override
@@ -102,37 +103,37 @@ public final class TeleportCommand implements CommandExecutor {
 
     private Player onlinePlayer(CommandSender sender, String name) {
         Player player = server.getPlayerExact(name);
-        if (player == null) sendLocalizedMessage(sender, LocalizedMessage.ERROR_PLAYER_OFFLINE, "%player%", name);
+        if (player == null) messages.send(sender, LocalizedMessage.ERROR_PLAYER_OFFLINE, "%player%", name);
         return player;
     }
 
     private World loadedWorld(CommandSender sender, String name) {
         World world = server.getWorld(name);
-        if (world == null) sendLocalizedMessage(sender, LocalizedMessage.ERROR_WORLD_NOT_EXISTING, "%w%", name);
+        if (world == null) messages.send(sender, LocalizedMessage.ERROR_WORLD_NOT_EXISTING, "%w%", name);
         return world;
     }
 
-    private static Player playerSender(CommandSender sender) {
+    private Player playerSender(CommandSender sender) {
         if (sender instanceof Player) return (Player) sender;
-        sendLocalizedMessage(sender, LocalizedMessage.ERROR_CONSOLE_ACCESS_BLOCKED);
+        messages.send(sender, LocalizedMessage.ERROR_CONSOLE_ACCESS_BLOCKED);
         return null;
     }
 
-    private static boolean requirePermission(CommandSender sender, Permissions permission) {
+    private boolean requirePermission(CommandSender sender, Permissions permission) {
         if (sender.hasPermission(permission.permission)) return true;
         noPermission(sender, permission);
         return false;
     }
 
-    private static void noPermission(CommandSender sender, Permissions permission) {
-        sendLocalizedMessage(sender, LocalizedMessage.NO_PERMISSION, "%permission%", permission.permission);
+    private void noPermission(CommandSender sender, Permissions permission) {
+        messages.send(sender, LocalizedMessage.NO_PERMISSION, "%permission%", permission.permission);
     }
 
     private static Mode personalMode(CommandSender sender, Permissions skipDelay) {
         return sender.hasPermission(skipDelay.permission) ? Mode.SKIP_DELAY : Mode.NORMAL;
     }
 
-    private static void wrongUsage(CommandSender sender, String label, String usage) {
-        sendLocalizedMessage(sender, LocalizedMessage.ERROR_WRONG_USAGE, "%usage%", "/" + label + " " + usage);
+    private void wrongUsage(CommandSender sender, String label, String usage) {
+        messages.send(sender, LocalizedMessage.ERROR_WRONG_USAGE, "%usage%", "/" + label + " " + usage);
     }
 }

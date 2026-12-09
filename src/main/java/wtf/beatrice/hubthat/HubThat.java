@@ -1,165 +1,115 @@
 package wtf.beatrice.hubthat;
 
-import wtf.beatrice.hubthat.commands.*;
+import org.bukkit.plugin.PluginManager;
+import org.bukkit.plugin.java.JavaPlugin;
+import wtf.beatrice.hubthat.commands.HubThatCommand;
+import wtf.beatrice.hubthat.commands.SetHubCommand;
+import wtf.beatrice.hubthat.commands.SetSpawnCommand;
+import wtf.beatrice.hubthat.commands.TeleportCommand;
+import wtf.beatrice.hubthat.commands.WorldListCommand;
 import wtf.beatrice.hubthat.completers.InfoCompleter;
 import wtf.beatrice.hubthat.completers.SpawnCompleter;
+import wtf.beatrice.hubthat.config.ConfigurationStore;
+import wtf.beatrice.hubthat.config.Settings;
 import wtf.beatrice.hubthat.listeners.PlayerChatListener;
 import wtf.beatrice.hubthat.listeners.PlayerJoinListener;
 import wtf.beatrice.hubthat.listeners.PlayerRespawnListener;
 import wtf.beatrice.hubthat.listeners.TeleportLifecycleListener;
 import wtf.beatrice.hubthat.teleport.TeleportService;
-import wtf.beatrice.hubthat.utils.ConfigEntry;
-import wtf.beatrice.hubthat.utils.Debugger;
-import wtf.beatrice.hubthat.utils.files.FileUtils;
-import wtf.beatrice.hubthat.utils.files.OldConfigConversion;
+import wtf.beatrice.hubthat.utils.MessageUtils;
 import wtf.beatrice.hubthat.utils.metrics.Metrics;
 import wtf.beatrice.hubthat.utils.metrics.UpdateChecker;
-import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.plugin.PluginManager;
-import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.logging.Level;
+import java.io.IOException;
 import java.util.logging.Logger;
 
-public class HubThat extends JavaPlugin
-{
-    // Instantiate a Debugger for this class.
-    private final Debugger debugger = new Debugger(getClass().getName());
-
-    // Initializing needed variables.
+public class HubThat extends JavaPlugin {
     public static Logger logger;
-    private PluginManager pluginManager;
-    private TeleportService teleports;
-    public UpdateChecker updateChecker;
     private static HubThat instance;
+    private ConfigurationStore configuration;
+    private TeleportService teleports;
+    private UpdateChecker updateChecker;
 
-    public HubThat()
-    {
+    public HubThat() {
         instance = this;
     }
 
-    // Method called when the plugin is being loaded.
     @Override
-    public void onEnable()
-    {
-
-        // Initialize the variables with their respective values.
-        // Don't do this in the constructor as they will result null.
+    public void onEnable() {
         logger = getLogger();
-        pluginManager = getServer().getPluginManager();
-
-        // If debugging is enabled, this will be printed.
-        debugger.sendDebugMessage(Level.WARNING, "---[ DEBUGGER IS ENABLED! ]---");
-        debugger.sendDebugMessage(Level.WARNING, "---[ INITIALIZING PLUGIN ]---");
-        debugger.sendDebugMessage(Level.INFO, "Logger and PluginManager initialized.");
-
-        // Initialize command classes.
-        debugger.sendDebugMessage(Level.INFO, "Loading classes...");
-
-        FileUtils fileUtilsInstance = new FileUtils(this);
-        // todo: ^ this is bad, utils should not be instantiated.
-
-        teleports = new TeleportService(this);
-        TeleportCommand teleportCommand = new TeleportCommand(getServer(), teleports);
-        HubThatCommand hubThatCommandInstance = new HubThatCommand(this);
-        SetSpawnCommand setSpawnCommandInstance = new SetSpawnCommand(this);
-        WorldListCommand worldListCommandInstance = new WorldListCommand(this);
+        configuration = new ConfigurationStore(getDataFolder().toPath());
+        PluginManager plugins = getServer().getPluginManager();
+        try {
+            configuration.reload();
+        } catch (IOException e) {
+            logger.severe("Cannot enable HubThat: " + e.getMessage());
+            plugins.disablePlugin(this);
+            return;
+        }
 
         updateChecker = new UpdateChecker(this);
-        debugger.sendDebugMessage(Level.INFO, "Classes loaded!");
+        MessageUtils messages = new MessageUtils(configuration);
+        teleports = new TeleportService(this, configuration, messages);
+        TeleportCommand teleportCommand = new TeleportCommand(getServer(), teleports, messages);
+        SpawnCompleter worlds = new SpawnCompleter();
 
-        // Register Listeners
-        debugger.sendDebugMessage(Level.INFO, "Registering listeners...");
-        pluginManager.registerEvents(new PlayerJoinListener(this, teleports), this);
-        pluginManager.registerEvents(new TeleportLifecycleListener(teleports), this);
-        pluginManager.registerEvents(new PlayerChatListener(this), this);
-        pluginManager.registerEvents(new PlayerRespawnListener(teleports), this);
-
-
-        debugger.sendDebugMessage(Level.INFO, "Listeners registered!");
-
-        // Register Commands
-        debugger.sendDebugMessage(Level.INFO, "Registering commands...");
-
-        getCommand("hubthat").setExecutor(hubThatCommandInstance);
+        getCommand("hubthat").setExecutor(new HubThatCommand(this, messages));
         getCommand("hubthat").setTabCompleter(new InfoCompleter());
-
         getCommand("hub").setExecutor(teleportCommand);
-
-        getCommand("sethub").setExecutor(new SetHubCommand());
-
+        getCommand("sethub").setExecutor(new SetHubCommand(this, configuration, messages));
         getCommand("spawn").setExecutor(teleportCommand);
-        getCommand("spawn").setTabCompleter(new SpawnCompleter());
-
-        getCommand("setspawn").setExecutor(setSpawnCommandInstance);
-        getCommand("setspawn").setTabCompleter(new SpawnCompleter());
-
-        getCommand("worldlist").setExecutor(worldListCommandInstance);
-
+        getCommand("spawn").setTabCompleter(worlds);
+        getCommand("setspawn").setExecutor(new SetSpawnCommand(this, configuration, messages));
+        getCommand("setspawn").setTabCompleter(worlds);
+        getCommand("worldlist").setExecutor(new WorldListCommand(this, messages));
         getCommand("worldtp").setExecutor(teleportCommand);
-        getCommand("worldtp").setTabCompleter(new SpawnCompleter());
+        getCommand("worldtp").setTabCompleter(worlds);
 
-        debugger.sendDebugMessage(Level.INFO, "Commands registered!");
+        plugins.registerEvents(new PlayerChatListener(getServer(), configuration), this);
+        plugins.registerEvents(new PlayerJoinListener(this, configuration, teleports, updateChecker), this);
+        plugins.registerEvents(new PlayerRespawnListener(configuration, teleports), this);
+        plugins.registerEvents(new TeleportLifecycleListener(teleports), this);
 
-        // Check if all needed files exist and work correctly, also loading their YAMLs.
-        debugger.sendDebugMessage(Level.INFO, "Checking files...");
-        OldConfigConversion.checkOldConfig(this, logger);
-        FileUtils.checkFiles();
-        debugger.sendDebugMessage(Level.INFO, "Done checking files!");
-
-        /*
-        Load all the YAML files. We are already loading them in FileUtils's checkFiles() method but we are loading them singularly.
-        With this method we are sure that all the files get successfully loaded. Better twice than never...
-         */
-        debugger.sendDebugMessage(Level.INFO, "Loading configuration...");
-        FileUtils.reloadYamls();
-        debugger.sendDebugMessage(Level.INFO, "Configuration loaded!");
-
-        debugger.sendDebugMessage(Level.INFO, "Setting up Metrics...");
+        updateChecker.setEnabled(settings().checkForUpdates);
         setupMetrics();
-        debugger.sendDebugMessage(Level.INFO, "Done setting up Metrics!");
-
-        // Send success output message to console.
-        logger.log(Level.INFO, getDescription().getName() + " successfully loaded!");
-        debugger.sendDebugMessage(Level.WARNING, "---[ INITIALIZATION DONE ]---");
-
+        logger.info(getName() + " successfully loaded!");
     }
 
-    // Method called when the plugin is being unloaded.
     @Override
-    public void onDisable()
-    {
-        debugger.sendDebugMessage(Level.WARNING, "---[ DEBUGGER IS ENABLED! ]---");
-        debugger.sendDebugMessage(Level.WARNING, "---[ DISABLING PLUGIN ]---");
+    public void onDisable() {
         if (teleports != null) teleports.cancelAll();
+        if (updateChecker != null) updateChecker.setEnabled(false);
         getServer().getScheduler().cancelTasks(this);
-        logger.log(Level.INFO, getDescription().getName() + " unloaded!");
-        debugger.sendDebugMessage(Level.WARNING, "---[ PLUGIN DISABLED ]---");
+        getLogger().info(getName() + " unloaded!");
     }
 
-    private void setupMetrics()
-    {
+    public void reloadSettings() throws IOException {
+        configuration.reload();
+        updateChecker.setEnabled(settings().checkForUpdates);
+    }
+
+    private Settings settings() {
+        return configuration.snapshot().settings();
+    }
+
+    private void setupMetrics() {
         Metrics metrics = new Metrics(this);
-
-        YamlConfiguration config = FileUtils.FileType.CONFIG_YAML.yaml;
-        metrics.addCustomChart(new Metrics.SimplePie("respawn-handler", () -> config.getString(ConfigEntry.TELEPORTATION_RESPAWN_HANDLER.path)));
-        metrics.addCustomChart(new Metrics.SimplePie("world-related-chat", () -> config.getString(ConfigEntry.WORLD_RELATED_CHAT.path)));
-        metrics.addCustomChart(new Metrics.SimplePie("update-notify", () -> config.getString(ConfigEntry.UPDATE_CHECKER_ENABLED.path)));
-        metrics.addCustomChart(new Metrics.SimplePie("set-gamemode-on-join", () -> config.getString(ConfigEntry.GAMEMODE_SET_ON_JOIN.path)));
-        metrics.addCustomChart(new Metrics.SimplePie("tp-hub-on-join", () -> config.getString(ConfigEntry.TELEPORTATION_TP_HUB_ON_JOIN.path)));
-        metrics.addCustomChart(new Metrics.SimplePie("tp-hub-on-respawn", () -> config.getString(ConfigEntry.TELEPORTATION_TP_HUB_ON_RESPAWN.path)));
-        metrics.addCustomChart(new Metrics.SimplePie("multiverse-bypass", () -> config.getString(ConfigEntry.MULTIVERSE_BYPASS.path)));
-        metrics.addCustomChart(new Metrics.SimplePie("send-tp-message-on-join", () -> config.getString(ConfigEntry.TELEPORTATION_TP_MESSAGE_ON_JOIN.path)));
-        metrics.addCustomChart(new Metrics.SimplePie("fix-invisible-after-tp", () -> config.getString(ConfigEntry.INVISIBILITY_FIX.path)));
-
-        if (config.getBoolean(ConfigEntry.GAMEMODE_SET_ON_JOIN.path))
-        {
-            metrics.addCustomChart(new Metrics.SimplePie("join-gamemode", () -> config.getString(ConfigEntry.GAMEMODE.path)));
-        }
+        metrics.addCustomChart(new Metrics.SimplePie("respawn-handler", () -> String.valueOf(settings().handleRespawn)));
+        metrics.addCustomChart(new Metrics.SimplePie("world-related-chat", () -> String.valueOf(settings().worldChat)));
+        metrics.addCustomChart(new Metrics.SimplePie("update-notify", () -> String.valueOf(settings().checkForUpdates)));
+        metrics.addCustomChart(new Metrics.SimplePie("set-gamemode-on-join", () -> String.valueOf(settings().setGameModeOnJoin)));
+        metrics.addCustomChart(new Metrics.SimplePie("tp-hub-on-join", () -> String.valueOf(settings().hubOnJoin)));
+        metrics.addCustomChart(new Metrics.SimplePie("tp-hub-on-respawn", () -> String.valueOf(settings().hubOnRespawn)));
+        metrics.addCustomChart(new Metrics.SimplePie("multiverse-bypass", () -> String.valueOf(settings().multiverseBypass)));
+        metrics.addCustomChart(new Metrics.SimplePie("send-tp-message-on-join", () -> String.valueOf(settings().notifyOnJoinTeleport)));
+        metrics.addCustomChart(new Metrics.SimplePie("fix-invisible-after-tp", () -> String.valueOf(settings().invisibilityFix)));
+        metrics.addCustomChart(new Metrics.SimplePie("join-gamemode", () -> {
+            Settings snapshot = settings();
+            return snapshot.setGameModeOnJoin ? String.valueOf(snapshot.gameModeId()) : null;
+        }));
     }
 
-    public static HubThat getInstance()
-    {
+    public static HubThat getInstance() {
         return instance;
     }
 }

@@ -1,50 +1,68 @@
 package wtf.beatrice.hubthat.listeners;
 
-import wtf.beatrice.hubthat.HubThat;
-import wtf.beatrice.hubthat.utils.ConfigEntry;
-import wtf.beatrice.hubthat.utils.Debugger;
-import wtf.beatrice.hubthat.utils.files.FileUtils;
+import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import wtf.beatrice.hubthat.config.ConfigurationSnapshot;
+import wtf.beatrice.hubthat.config.ConfigurationStore;
 
-public class PlayerChatListener implements Listener
-{
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
-    // Instantiate a Debugger for this class.
-    private final Debugger debugger = new Debugger(getClass().getName());
+public final class PlayerChatListener implements Listener {
+    private final ConfigurationStore configuration;
+    private final ConcurrentMap<UUID, String> worlds = new ConcurrentHashMap<>();
 
-    private final HubThat plugin;
-    public PlayerChatListener(HubThat givenPlugin)
-    {
-        plugin = givenPlugin;
+    public PlayerChatListener(Server server, ConfigurationStore configuration) {
+        this.configuration = configuration;
+        for (Player player : server.getOnlinePlayers()) track(player);
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onJoin(PlayerJoinEvent event) {
+        track(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        track(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        worlds.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerChat(AsyncPlayerChatEvent event) {
-        // This is only related to players chatting - we don't need to check if console is running any command.
-        Player messageSender = event.getPlayer();
+        ConfigurationSnapshot snapshot = configuration.snapshot();
+        if (!snapshot.settings().worldChat) return;
 
-        // Check if the world-related chat is enabled.
-        if(FileUtils.FileType.CONFIG_YAML.yaml.getBoolean(ConfigEntry.WORLD_RELATED_CHAT.path))
-        {
-
-            // Store the sender's world spawn name in a string. Fallback to "__UNSET__".
-            String senderWorldSpawn = FileUtils.FileType.SPAWN_YAML.yaml.getString("spawn.world." + messageSender.getWorld().getName(), "__UNSET__");
-
-            // Iterate through each player connected to the server.
-            for(Player messageReceiver : plugin.getServer().getOnlinePlayers())
-            {
-                // Store the receiver's world spawn name in a string. Fallback to "__UNSET__".
-                String receiverWorldSpawn = FileUtils.FileType.SPAWN_YAML.yaml.getString("spawn.world." + messageReceiver.getWorld().getName(), "__UNSET__");
-
-                // Check if the two world names match - and remove the receiver if they don't.
-                if(!senderWorldSpawn.equalsIgnoreCase(receiverWorldSpawn))
-                {
-                    event.getRecipients().remove(messageReceiver);
-                }
-            }
+        String senderWorld = worlds.get(event.getPlayer().getUniqueId());
+        if (senderWorld == null) {
+            event.setCancelled(true);
+            return;
         }
+        String group = snapshot.chatWorld(senderWorld);
+        try {
+            event.getRecipients().removeIf(player -> {
+                String world = worlds.get(player.getUniqueId());
+                return world == null || !group.equalsIgnoreCase(snapshot.chatWorld(world));
+            });
+        } catch (UnsupportedOperationException ignored) {
+            // Some plugins can supply immutable recipients, so don't send an unfiltered message
+            event.setCancelled(true);
+        }
+    }
+
+    private void track(Player player) {
+        worlds.put(player.getUniqueId(), player.getWorld().getName());
     }
 }

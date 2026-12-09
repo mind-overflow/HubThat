@@ -5,23 +5,23 @@ import org.bukkit.Material;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
-import wtf.beatrice.hubthat.utils.ConfigEntry;
+import wtf.beatrice.hubthat.config.ConfigurationSnapshot;
+import wtf.beatrice.hubthat.config.ConfigurationStore;
+import wtf.beatrice.hubthat.config.Destination;
+import wtf.beatrice.hubthat.config.Settings;
 import wtf.beatrice.hubthat.utils.LocalizedMessage;
-import wtf.beatrice.hubthat.utils.files.FileUtils.FileType;
+import wtf.beatrice.hubthat.utils.MessageUtils;
 
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
-
-import static wtf.beatrice.hubthat.utils.MessageUtils.sendLocalizedMessage;
 
 /** Resolves destinations and runs teleports. Call from the server thread. */
 public final class TeleportService {
@@ -31,12 +31,16 @@ public final class TeleportService {
 
     private final Plugin plugin;
     private final Server server;
+    private final ConfigurationStore configuration;
+    private final MessageUtils messages;
     private final TeleportQueue queue = new TeleportQueue();
     private final PaperChunkLoader chunks = new PaperChunkLoader();
 
-    public TeleportService(Plugin plugin) {
+    public TeleportService(Plugin plugin, ConfigurationStore configuration, MessageUtils messages) {
         this.plugin = plugin;
         this.server = plugin.getServer();
+        this.configuration = configuration;
+        this.messages = messages;
     }
 
     public void hub(CommandSender actor, Player player, Mode mode) {
@@ -66,7 +70,7 @@ public final class TeleportService {
         if (from.getBlockX() != to.getBlockX() || from.getBlockY() != to.getBlockY()
                 || from.getBlockZ() != to.getBlockZ() || !Objects.equals(from.getWorld(), to.getWorld())) {
             queue.cancel(playerId);
-            sendLocalizedMessage(player, LocalizedMessage.WARNING_TELEPORTATION_CANCELLED);
+            messages.send(player, LocalizedMessage.WARNING_TELEPORTATION_CANCELLED);
         }
     }
 
@@ -81,18 +85,19 @@ public final class TeleportService {
     private void request(Kind kind, CommandSender actor, Player player, World source, Mode mode, long deferTicks, boolean notify) {
         UUID playerId = player.getUniqueId();
         if (mode != Mode.FORCE && queue.hasPending(playerId)) {
-            sendLocalizedMessage(actor, LocalizedMessage.ERROR_ALREADY_TELEPORTING);
+            messages.send(actor, LocalizedMessage.ERROR_ALREADY_TELEPORTING);
             return;
         }
-        Location destination = resolve(kind, actor, source, notify);
+        ConfigurationSnapshot snapshot = configuration.snapshot();
+        Location destination = resolve(kind, actor, source, notify, snapshot);
         if (destination == null) return;
 
-        ConfigEntry delaySetting = kind == Kind.HUB ? ConfigEntry.HUB_DELAY : ConfigEntry.SPAWN_DELAY;
-        int delay = mode == Mode.NORMAL ? Math.max(0, FileType.CONFIG_YAML.yaml.getInt(delaySetting.path)) : 0;
-        boolean cancelOnMove = delay > 0 && FileType.CONFIG_YAML.yaml.getBoolean(ConfigEntry.MOVEMENT_DETECTION_ENABLED.path);
+        Settings settings = snapshot.settings();
+        int delay = mode == Mode.NORMAL ? (kind == Kind.HUB ? settings.hubDelaySeconds : settings.spawnDelaySeconds) : 0;
+        boolean cancelOnMove = delay > 0 && settings.cancelOnMove;
         TeleportQueue.Request request = queue.add(playerId, mode == Mode.FORCE, cancelOnMove);
         if (request == null) {
-            sendLocalizedMessage(actor, LocalizedMessage.ERROR_ALREADY_TELEPORTING);
+            messages.send(actor, LocalizedMessage.ERROR_ALREADY_TELEPORTING);
             return;
         }
         Operation operation = new Operation(request, kind, actor, player, source, destination, notify);
@@ -106,40 +111,27 @@ public final class TeleportService {
                 return;
             }
             if (delay > 0) {
-                sendLocalizedMessage(actor, LocalizedMessage.INFO_TELEPORT_DELAY, "%delay%", Integer.toString(delay));
+                messages.send(actor, LocalizedMessage.INFO_TELEPORT_DELAY, "%delay%", Integer.toString(delay));
             }
         } else {
             operation.start();
         }
     }
 
-    private Location resolve(Kind kind, CommandSender actor, World source, boolean notify) {
+    private Location resolve(Kind kind, CommandSender actor, World source, boolean notify, ConfigurationSnapshot snapshot) {
         if (kind == Kind.WORLD) return source.getSpawnLocation();
         boolean hub = kind == Kind.HUB;
-        YamlConfiguration yaml = (hub ? FileType.HUB_YAML : FileType.SPAWN_YAML).yaml;
-        String prefix = hub ? "hub." : "spawn.";
-        String suffix = hub ? "" : "." + source.getName();
-        String worldName = yaml.getString(prefix + "world" + suffix);
-        if (worldName == null || worldName.trim().isEmpty() || (hub && "__UNSET__".equals(worldName))) {
-            if (notify) sendLocalizedMessage(actor, hub ? LocalizedMessage.ERROR_HUB_NOT_SET : LocalizedMessage.ERROR_SPAWN_NOT_SET);
+        Destination destination = hub ? snapshot.hub() : snapshot.spawn(source.getName());
+        if (destination == null) {
+            if (notify) messages.send(actor, hub ? LocalizedMessage.ERROR_HUB_NOT_SET : LocalizedMessage.ERROR_SPAWN_NOT_SET);
             return null;
         }
-        World world = server.getWorld(worldName);
+        World world = server.getWorld(destination.worldName);
         if (world == null) {
-            if (notify) sendLocalizedMessage(actor, LocalizedMessage.ERROR_WORLD_NOT_EXISTING, "%w%", worldName);
+            if (notify) messages.send(actor, LocalizedMessage.ERROR_WORLD_NOT_EXISTING, "%w%", destination.worldName);
             return null;
         }
-        double x = yaml.getDouble(prefix + "x" + suffix, Double.NaN);
-        double y = yaml.getDouble(prefix + "y" + suffix, Double.NaN);
-        double z = yaml.getDouble(prefix + "z" + suffix, Double.NaN);
-        float yaw = (float) yaml.getDouble(prefix + "yaw" + suffix);
-        float pitch = (float) yaml.getDouble(prefix + "pitch" + suffix);
-        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || !Float.isFinite(yaw) || !Float.isFinite(pitch)) {
-            if (notify) sendLocalizedMessage(actor, LocalizedMessage.ERROR_TELEPORT_FAILED);
-            plugin.getLogger().warning("Invalid " + (hub ? "hub" : "spawn for world " + source.getName()) + " coordinates");
-            return null;
-        }
-        return new Location(world, x, y, z, yaw, pitch);
+        return destination.in(world);
     }
 
     private void onServerThread(Runnable task) {
@@ -198,7 +190,7 @@ public final class TeleportService {
             // Drop this request before handing control to Bukkit (which fires PlayerTeleportEvent).
             if (!queue.finish(request) || !canTeleport()) return;
             if (!worldAvailable()) {
-                if (notifyActor()) sendLocalizedMessage(actor, LocalizedMessage.ERROR_WORLD_NOT_EXISTING, "%w%", destinationWorld.getName());
+                if (notifyActor()) messages.send(actor, LocalizedMessage.ERROR_WORLD_NOT_EXISTING, "%w%", destinationWorld.getName());
                 return;
             }
             if (error != null) {
@@ -217,7 +209,7 @@ public final class TeleportService {
                 return;
             }
             if (notify) announceSuccess();
-            if (FileType.CONFIG_YAML.yaml.getBoolean(ConfigEntry.INVISIBILITY_FIX.path)) {
+            if (configuration.snapshot().settings().invisibilityFix) {
                 player.getInventory().addItem(new ItemStack(Material.AIR, 1));
             }
         }
@@ -235,7 +227,7 @@ public final class TeleportService {
         }
 
         private void fail(Throwable error) {
-            if (notifyActor()) sendLocalizedMessage(actor, LocalizedMessage.ERROR_TELEPORT_FAILED);
+            if (notifyActor()) messages.send(actor, LocalizedMessage.ERROR_TELEPORT_FAILED);
             if (error != null) plugin.getLogger().log(Level.WARNING, "Failed to teleport " + player.getName(), error);
         }
 
@@ -244,16 +236,16 @@ public final class TeleportService {
                     || !player.getUniqueId().equals(((Player) actor).getUniqueId()));
             switch (kind) {
                 case HUB:
-                    sendLocalizedMessage(player, LocalizedMessage.INFO_HUB_TELEPORTED);
-                    if (other) sendLocalizedMessage(actor, LocalizedMessage.INFO_HUB_TELEPORTED_OTHER, "%player%", player.getName());
+                    messages.send(player, LocalizedMessage.INFO_HUB_TELEPORTED);
+                    if (other) messages.send(actor, LocalizedMessage.INFO_HUB_TELEPORTED_OTHER, "%player%", player.getName());
                     break;
                 case SPAWN:
-                    sendLocalizedMessage(player, LocalizedMessage.INFO_SPAWN_TELEPORTED);
-                    if (other) sendLocalizedMessage(actor, LocalizedMessage.INFO_SPAWN_TELEPORTED_OTHER,
+                    messages.send(player, LocalizedMessage.INFO_SPAWN_TELEPORTED);
+                    if (other) messages.send(actor, LocalizedMessage.INFO_SPAWN_TELEPORTED_OTHER,
                             "%player%", player.getName(), "%world%", source.getName());
                     break;
                 case WORLD:
-                    sendLocalizedMessage(player, LocalizedMessage.INFO_WORLDTP_TELEPORTED,
+                    messages.send(player, LocalizedMessage.INFO_WORLDTP_TELEPORTED,
                             "%w%", source.getName(), "%world%", source.getName());
                     break;
             }

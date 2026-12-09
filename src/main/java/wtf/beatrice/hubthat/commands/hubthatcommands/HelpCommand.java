@@ -5,16 +5,14 @@ import wtf.beatrice.hubthat.utils.MessageUtils;
 import wtf.beatrice.hubthat.utils.PermissionUtils;
 import wtf.beatrice.hubthat.utils.Permissions;
 import org.bukkit.command.CommandSender;
-import org.bukkit.plugin.Plugin;
 
 public class HelpCommand
 {
-    public static void infoCommand(CommandSender commandSender, Plugin plugin)
+    public static void infoCommand(CommandSender commandSender, MessageUtils messages)
     {
         if(!PermissionUtils.playerHasPermission(commandSender, Permissions.HELP_MESSAGE))
         {
-            String errorMessage = MessageUtils.getLocalizedMessage(LocalizedMessage.NO_PERMISSION, true).replace("%permission%", Permissions.HELP_MESSAGE.permission);
-            commandSender.sendMessage(errorMessage);
+            messages.send(commandSender, LocalizedMessage.NO_PERMISSION, "%permission%", Permissions.HELP_MESSAGE.permission);
             return;
         }
 

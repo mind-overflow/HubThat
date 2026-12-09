@@ -1,93 +1,52 @@
 package wtf.beatrice.hubthat.listeners;
 
-import wtf.beatrice.hubthat.HubThat;
-import wtf.beatrice.hubthat.teleport.TeleportService;
-import wtf.beatrice.hubthat.utils.ConfigEntry;
-import wtf.beatrice.hubthat.utils.Debugger;
-import wtf.beatrice.hubthat.utils.MessageUtils;
-import wtf.beatrice.hubthat.utils.files.FileUtils;
-import org.bukkit.GameMode;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import wtf.beatrice.hubthat.HubThat;
+import wtf.beatrice.hubthat.config.ConfigurationStore;
+import wtf.beatrice.hubthat.config.Settings;
+import wtf.beatrice.hubthat.teleport.TeleportService;
+import wtf.beatrice.hubthat.utils.Debugger;
+import wtf.beatrice.hubthat.utils.MessageUtils;
+import wtf.beatrice.hubthat.utils.metrics.UpdateChecker;
 
-import java.util.logging.Level;
-
-public class PlayerJoinListener implements Listener
-{
-    // Instantiate a Debugger for this class.
+public final class PlayerJoinListener implements Listener {
     private final Debugger debugger = new Debugger(getClass().getName());
-
     private final HubThat plugin;
+    private final ConfigurationStore configuration;
     private final TeleportService teleports;
-    public PlayerJoinListener(HubThat plugin, TeleportService teleports)
-    {
+    private final UpdateChecker updates;
+
+    public PlayerJoinListener(HubThat plugin, ConfigurationStore configuration, TeleportService teleports, UpdateChecker updates) {
         this.plugin = plugin;
+        this.configuration = configuration;
         this.teleports = teleports;
+        this.updates = updates;
     }
 
-    // Call EventHandler and start listening to joining players.
     @EventHandler
-    public void onPlayerJoin(PlayerJoinEvent e) {
-        // Initialize needed variables for performance improvements and to avoid continuous method calls.
-        Player player = e.getPlayer();
-        String playerName = player.getName();
-        YamlConfiguration configYaml = FileUtils.FileType.CONFIG_YAML.yaml;
-        debugger.sendDebugMessage(Level.INFO, "Join Listener Works!");
-
-        // Check if the player is me, the developer.
-        if (player.getUniqueId().equals(debugger.authorUUID) || playerName.equals(debugger.authorName))
-        {
-            debugger.sendDebugMessage(Level.INFO, "Joining player is the developer!");
-
-            // Send me a message about the current HubThat version.
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        Settings settings = configuration.snapshot().settings();
+        if (player.getUniqueId().equals(debugger.authorUUID) || player.getName().equals(debugger.authorName)) {
             MessageUtils.sendColorizedMessage(player, "&7This server is running &3HubThat&7 v.&3" + plugin.getDescription().getVersion());
         }
+        updates.playerMessage(player);
 
-        // This method checks if player has permissions, checks error codes, and acts accordingly.
-        plugin.updateChecker.playerMessage(player);
-
-        // Check if gamemode has to be set on join.
-        if(configYaml.getBoolean(ConfigEntry.GAMEMODE_SET_ON_JOIN.path))
-        {
-            // Load the gamemode int from config.
-            int gamemodeInt = configYaml.getInt(ConfigEntry.GAMEMODE.path);
-            GameMode gamemode;
-
-            // Set the gamemode accordingly.
-            switch (gamemodeInt)
-            {
-                case 1:
-                    gamemode = GameMode.CREATIVE;
-                    break;
-                case 2:
-                    gamemode = GameMode.ADVENTURE;
-                    break;
-                case 3:
-                    gamemode = GameMode.SPECTATOR;
-                    break;
-                default:
-                    gamemode = GameMode.SURVIVAL;
-                    break;
-            }
-
-            if(configYaml.getBoolean(ConfigEntry.MULTIVERSE_BYPASS.path))
-            {
-                plugin.getServer().getScheduler().runTaskLater(plugin, ()-> player.setGameMode(gamemode), 10L);
-            }
-            else
-            {
-                player.setGameMode(gamemode);
+        if (settings.setGameModeOnJoin) {
+            if (settings.multiverseBypass) {
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                    if (player.isOnline()) player.setGameMode(settings.gameMode);
+                }, 10L);
+            } else {
+                player.setGameMode(settings.gameMode);
             }
         }
-
-        // Check if we have to teleport the player to the Hub on join.
-        if(configYaml.getBoolean(ConfigEntry.TELEPORTATION_TP_HUB_ON_JOIN.path))
-        {
-            long deferTicks = configYaml.getBoolean(ConfigEntry.MULTIVERSE_BYPASS.path) ? 11L : 1L;
-            teleports.joined(player, deferTicks, configYaml.getBoolean(ConfigEntry.TELEPORTATION_TP_MESSAGE_ON_JOIN.path));
+        if (settings.hubOnJoin) {
+            long deferTicks = settings.multiverseBypass ? 11L : 1L;
+            teleports.joined(player, deferTicks, settings.notifyOnJoinTeleport);
         }
     }
 }

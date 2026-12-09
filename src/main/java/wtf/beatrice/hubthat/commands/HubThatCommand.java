@@ -5,7 +5,6 @@ import wtf.beatrice.hubthat.commands.hubthatcommands.HelpCommand;
 import wtf.beatrice.hubthat.commands.hubthatcommands.ReloadCommand;
 import wtf.beatrice.hubthat.utils.Debugger;
 import wtf.beatrice.hubthat.utils.MessageUtils;
-import wtf.beatrice.hubthat.utils.PluginCache;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -17,14 +16,16 @@ public class HubThatCommand implements CommandExecutor
 
     // Initialize the plugin variable so we can access all of the plugin's data.
     private final HubThat plugin;
+    private final MessageUtils messages;
 
     // Initialize the debugger so I can debug the plugin.
     private final Debugger debugger = new Debugger(getClass().getName());
 
     // Constructor to actually give "plugin" a value.
-    public HubThatCommand(HubThat givenPlugin)
+    public HubThatCommand(HubThat plugin, MessageUtils messages)
     {
-        plugin = givenPlugin;
+        this.plugin = plugin;
+        this.messages = messages;
     }
 
 
@@ -39,7 +40,7 @@ public class HubThatCommand implements CommandExecutor
         // Check if there are any args.
         if(args.length == 0)
         {
-            MessageUtils.sendColorizedMessage(commandSender, "&6" + plugin.getName() + "&7 version &6" + plugin.getDescription().getVersion() + "&7 for &6Spigot/Paper &6" + PluginCache.minSupportedVersion + "+&7.");
+            MessageUtils.sendColorizedMessage(commandSender, "&6" + plugin.getName() + "&7 version &6" + plugin.getDescription().getVersion() + "&7 for &6Spigot/Paper 1.8+&7.");
             MessageUtils.sendColorizedMessage(commandSender, "&7Coded by &6" + debugger.authorName + "&7, &6GNU GPLv3&7.");
             commandSender.sendMessage("");
             MessageUtils.sendColorizedMessage(commandSender, "&7Write &6/"+ plugin.getName().toLowerCase() + " help&7 to see plugin commands.");
@@ -49,12 +50,12 @@ public class HubThatCommand implements CommandExecutor
         {
             if(args[0].equalsIgnoreCase("help"))
             {
-                HelpCommand.infoCommand(commandSender, plugin);
+                HelpCommand.infoCommand(commandSender, messages);
             }
             // Check if the args are "reload" and in case, do it.
             else if(args[0].equalsIgnoreCase("reload"))
             {
-                ReloadCommand.reloadCommand(commandSender, plugin);
+                ReloadCommand.reloadCommand(commandSender, plugin, messages);
             }
         }
         return true;

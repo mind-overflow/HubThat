@@ -20,9 +20,12 @@ public class WorldListCommand implements CommandExecutor
 
     // Initialize the plugin variable so we can access all of the plugin's data.
     private final HubThat plugin;
+    private final MessageUtils messages;
 
-    // Constructor to actually give "plugin" a value.
-    public WorldListCommand(HubThat givenPlugin) { plugin = givenPlugin; }
+    public WorldListCommand(HubThat plugin, MessageUtils messages) {
+        this.plugin = plugin;
+        this.messages = messages;
+    }
 
 
     @Override
@@ -36,7 +39,7 @@ public class WorldListCommand implements CommandExecutor
         if(PermissionUtils.playerHasPermission(commandSender, Permissions.WORLD_LIST))
         {
             // send the translated title.
-            MessageUtils.sendLocalizedMessage(commandSender, LocalizedMessage.INFO_WORLDS_LIST);
+            messages.send(commandSender, LocalizedMessage.INFO_WORLDS_LIST);
             MessageUtils.sendColorizedMessage(commandSender, "&7---------");
 
 
@@ -77,8 +80,7 @@ public class WorldListCommand implements CommandExecutor
         else // If player doesn't have permissions...
         {
             // Tell him.
-            String errorMessage = MessageUtils.getLocalizedMessage(LocalizedMessage.NO_PERMISSION, true).replace("%permission%", Permissions.WORLD_LIST.permission);
-            commandSender.sendMessage(errorMessage);
+            messages.send(commandSender, LocalizedMessage.NO_PERMISSION, "%permission%", Permissions.WORLD_LIST.permission);
         }
         return true;
     }

@@ -12,6 +12,10 @@ public enum LocalizedMessage
 
     ERROR_TELEPORT_FAILED("error.teleport-failed"),
 
+    ERROR_SAVE_FAILED("error.save-failed"),
+
+    ERROR_RELOAD_FAILED("error.reload-failed"),
+
     ERROR_HUB_NOT_SET("error.hub-not-set"),
 
     ERROR_SPAWN_NOT_SET("error.spawn-not-set"),
@@ -49,7 +53,7 @@ public enum LocalizedMessage
 
     ;
 
-    public String path;
+    public final String path;
 
     LocalizedMessage(String path)
     {

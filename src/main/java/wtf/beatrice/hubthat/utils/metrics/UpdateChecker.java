@@ -22,7 +22,7 @@ import java.util.logging.Level;
 public class UpdateChecker implements Runnable
 {
 
-    public static BukkitTask task;
+    private BukkitTask task;
 
     private final Debugger debugger = new Debugger(getClass().getName());
 
@@ -41,6 +41,19 @@ public class UpdateChecker implements Runnable
 
     private String servicesUrl = "https://services.mind-overflow.net/";
     private String hubthatUrl = "java/plugins/hubthat/updates/";
+
+    public void setEnabled(boolean enabled)
+    {
+        if (enabled && task == null)
+        {
+            task = plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, this, 1L, 20L * 60 * 60 * 12);
+        }
+        else if (!enabled && task != null)
+        {
+            task.cancel();
+            task = null;
+        }
+    }
 
     @Override
     public void run()
@@ -224,40 +237,14 @@ public class UpdateChecker implements Runnable
 
     public void playerMessage(CommandSender player)
     {
+        if (task == null || !(player instanceof Player)) return;
         plugin.getServer().getScheduler().runTaskLater(plugin, () ->
         {
-            // Stop this in case the sender is the console: it already receives intended messages.
-            if(!(player instanceof Player)) return;
-
-            // Check if the updater is enabled.
-            if(PluginCache.updateChecker)
-            {
-                debugger.sendDebugMessage(Level.INFO, "Update Checker is enabled!");
-                // Check if the player has permissions to get notifications about updates.
-                if(PermissionUtils.playerHasPermission(player, Permissions.GET_UPDATES_NOTIFICATIONS))
-                {
-                    debugger.sendDebugMessage(Level.INFO, "Player has permissions to check updates.");
-                    // Instantiate the update checker so we can access it.
-
-                    if(isNewVersionOut)
-                    {
-                            sendUpdateMessages(player);
-                    }
-
-                    if(isServerUnreachable)
-                    {
-                        sendUnreachableCode(player);
-                    }
-
-                    if(errorCode != null)
-                    {
-
-                        sendErrorCode(player);
-                    }
-                }
-            }
+            if (task == null || !((Player) player).isOnline()
+                    || !PermissionUtils.playerHasPermission(player, Permissions.GET_UPDATES_NOTIFICATIONS)) return;
+            if (isNewVersionOut) sendUpdateMessages(player);
+            if (isServerUnreachable) sendUnreachableCode(player);
+            if (errorCode != null) sendErrorCode(player);
         }, 40);
-
-
     }
 }

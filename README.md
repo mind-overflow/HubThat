@@ -24,6 +24,10 @@ on the official [SpigotMC forum thread](https://www.spigotmc.org/resources/hubth
 
 `/spawn <world>` requires `hubthat.spawn.anotherworld`, even with `hubthat.nospawndelay`. Admins and the console can use `/hub <player>` and `/spawn <world> <player>` with the corresponding `.others` permissions. These commands bypass the countdown and replace the target's pending teleport.
 
+HubThat still reads `config.yml`, `lang.yml`, `hub.yml`, and `spawn.yml` in UTF-8. Missing settings and messages fall back to the bundled defaults without rewriting existing files. Delays must be non-negative integers, `gamemode.mode` must be an integer from 0 to 3, and configured coordinates must be finite numbers. Legacy `global.VERSION` settings are read without renaming `config.yml`.
+
+`/hubthat reload` keeps the last working configuration if any of the four files fails to load or validate. At startup, with no working configuration to fall back to, HubThat disables itself and reports the error in the server log. `/sethub` and `/setspawn` publish the new location only after replacing the file atomically. If the destination file was edited outside the plugin, reload it before saving. Destination files that are symbolic links can be read but cannot be replaced by those commands.
+
 ## Compatibility
 
 HubThat targets Spigot and Paper from Minecraft 1.8 onward (where server builds exist). It ships one Java 8 JAR compiled against the Spigot **1.8** API, with no Paper-only dependency. Run the server on the Java version required by that specific release, not necessarily Java 8. `api-version: '1.13'` tells newer servers not to apply legacy material remapping; pre-1.13 servers ignore it.

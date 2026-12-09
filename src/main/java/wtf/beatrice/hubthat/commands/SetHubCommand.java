@@ -1,78 +1,58 @@
 package wtf.beatrice.hubthat.commands;
 
-import wtf.beatrice.hubthat.utils.*;
-import wtf.beatrice.hubthat.utils.files.FileUtils;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
+import wtf.beatrice.hubthat.HubThat;
+import wtf.beatrice.hubthat.config.ConfigurationStore;
+import wtf.beatrice.hubthat.config.Destination;
+import wtf.beatrice.hubthat.utils.LocalizedMessage;
+import wtf.beatrice.hubthat.utils.MessageUtils;
+import wtf.beatrice.hubthat.utils.Permissions;
 
-import java.util.logging.Level;
+import java.io.IOException;
 
-public class SetHubCommand implements CommandExecutor
-{
+public final class SetHubCommand implements CommandExecutor {
+    private final HubThat plugin;
+    private final ConfigurationStore configuration;
+    private final MessageUtils messages;
 
-    // Initialize the debugger so I can debug the plugin.
-    private final Debugger debugger = new Debugger(getClass().getName());
+    public SetHubCommand(HubThat plugin, ConfigurationStore configuration, MessageUtils messages) {
+        this.plugin = plugin;
+        this.configuration = configuration;
+        this.messages = messages;
+    }
 
     @Override
-    public boolean onCommand(CommandSender commandSender, Command command, String s, String[] args)
-    {
-
-        // Log who is using the command.
-        debugger.sendDebugMessage(Level.INFO, "Sender is instance of: " + commandSender.getClass().getName());
-
-
-        // If the command comes from Console, stop it and give a warning.
-        boolean senderIsConsole = (commandSender instanceof ConsoleCommandSender);
-        if(senderIsConsole)
-        {
-            MessageUtils.sendLocalizedMessage(commandSender, LocalizedMessage.ERROR_CONSOLE_ACCESS_BLOCKED);
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player)) {
+            messages.send(sender, LocalizedMessage.ERROR_CONSOLE_ACCESS_BLOCKED);
+            return true;
+        }
+        if (!sender.hasPermission(Permissions.HUB_SET.permission)) {
+            messages.send(sender, LocalizedMessage.NO_PERMISSION, "%permission%", Permissions.HUB_SET.permission);
+            return true;
+        }
+        if (args.length != 0) {
+            messages.send(sender, LocalizedMessage.ERROR_WRONG_USAGE, "%usage%", "/" + label);
             return true;
         }
 
-        // Check if the player has permission to set the hub.
-        if(PermissionUtils.playerHasPermission(commandSender, Permissions.HUB_SET))
-        {
-            // Cast player to commandSender so we can get its position.
-            Player player = (Player)commandSender;
-            // Load the player's position.
-            Location playerLocation = player.getLocation();
-            double x, y, z, yaw, pitch;
-            String worldName;
-            x = playerLocation.getX();
-            y = playerLocation.getY();
-            z = playerLocation.getZ();
-            yaw = playerLocation.getYaw();
-            pitch = playerLocation.getPitch();
-            worldName = playerLocation.getWorld().getName();
-
-            // Set the location to the Yaml file.
-            FileUtils.FileType.HUB_YAML.yaml.set("hub.x", x);
-            FileUtils.FileType.HUB_YAML.yaml.set("hub.y", y);
-            FileUtils.FileType.HUB_YAML.yaml.set("hub.z", z);
-            FileUtils.FileType.HUB_YAML.yaml.set("hub.yaw", yaw);
-            FileUtils.FileType.HUB_YAML.yaml.set("hub.pitch", pitch);
-            FileUtils.FileType.HUB_YAML.yaml.set("hub.world", worldName);
-
-            // Save the file to the disk. We don't need to reload the Yaml file because we already set the values in the RAM.
-            FileUtils.saveExistingYaml(FileUtils.FileType.HUB_YAML);
-
-            // Tell the player he set the hub successfully.
-            String hubSetMessage = MessageUtils.getLocalizedMessage(LocalizedMessage.INFO_HUB_SET, false);
-            hubSetMessage = hubSetMessage.replace("%w%", worldName);
-            hubSetMessage = hubSetMessage.replace("%x%", (int)x + "");
-            hubSetMessage = hubSetMessage.replace("%y%", (int)y + "");
-            hubSetMessage = hubSetMessage.replace("%z%", (int)z + "");
-            MessageUtils.sendColorizedMessage(commandSender, hubSetMessage);
+        Location location = ((Player) sender).getLocation();
+        Destination destination;
+        try {
+            destination = Destination.from(location);
+            configuration.saveHub(destination);
+        } catch (IOException | IllegalArgumentException e) {
+            plugin.getLogger().warning("Could not save hub.yml: " + e.getMessage());
+            messages.send(sender, LocalizedMessage.ERROR_SAVE_FAILED);
+            return true;
         }
-        else
-        {
-            String errorMessage = MessageUtils.getLocalizedMessage(LocalizedMessage.NO_PERMISSION, true).replace("%permission%", Permissions.HUB_SET.permission);
-            commandSender.sendMessage(errorMessage);
-        }
+        messages.send(sender, LocalizedMessage.INFO_HUB_SET, "%w%", destination.worldName,
+                "%x%", String.valueOf(location.getBlockX()), "%y%", String.valueOf(location.getBlockY()),
+                "%z%", String.valueOf(location.getBlockZ()));
         return true;
     }
 }

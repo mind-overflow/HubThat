@@ -1,37 +1,28 @@
 package wtf.beatrice.hubthat.commands.hubthatcommands;
 
-import wtf.beatrice.hubthat.HubThat;
-import wtf.beatrice.hubthat.utils.*;
-import wtf.beatrice.hubthat.utils.files.FileUtils;
 import org.bukkit.command.CommandSender;
+import wtf.beatrice.hubthat.HubThat;
+import wtf.beatrice.hubthat.utils.LocalizedMessage;
+import wtf.beatrice.hubthat.utils.MessageUtils;
+import wtf.beatrice.hubthat.utils.Permissions;
 
-import java.util.logging.Level;
+import java.io.IOException;
 
-public class ReloadCommand
-{
-    private static final Debugger debugger = new Debugger(ReloadCommand.class.getName());
+public final class ReloadCommand {
+    private ReloadCommand() {}
 
-
-    public static void reloadCommand(CommandSender commandSender, HubThat plugin)
-    {
-        if(PermissionUtils.playerHasPermission(commandSender, Permissions.RELOAD_CONFIG))
-        {
-            debugger.sendDebugMessage(Level.INFO, "Reloading YAMLS...");
-            MessageUtils.sendColorizedMessage(commandSender, "&7Reloading &e" + plugin.getName() + "&7 v&e" + plugin.getDescription().getVersion() + "&7...");
-            FileUtils.checkFiles();
-            FileUtils.reloadYamls();
-            MessageUtils.sendColorizedMessage(commandSender, "&eReloaded!");
-            debugger.sendDebugMessage(Level.INFO, "Reloaded YAMLs!");
-
-            // This method checks if player has permissions, checks error codes, and acts accordingly.
-            plugin.updateChecker.playerMessage(commandSender);
+    public static void reloadCommand(CommandSender sender, HubThat plugin, MessageUtils messages) {
+        if (!sender.hasPermission(Permissions.RELOAD_CONFIG.permission)) {
+            messages.send(sender, LocalizedMessage.NO_PERMISSION, "%permission%", Permissions.RELOAD_CONFIG.permission);
+            return;
         }
-        else
-        {
-            String errorMessage = MessageUtils.getLocalizedMessage(LocalizedMessage.NO_PERMISSION, true).replace("%permission%", Permissions.RELOAD_CONFIG.permission);
-            commandSender.sendMessage(errorMessage);
+        try {
+            plugin.reloadSettings();
+        } catch (IOException e) {
+            plugin.getLogger().warning("Configuration reload rejected: " + e.getMessage());
+            messages.send(sender, LocalizedMessage.ERROR_RELOAD_FAILED);
+            return;
         }
-
-
+        MessageUtils.sendColorizedMessage(sender, "&eReloaded!");
     }
 }
