@@ -46,6 +46,8 @@ public enum LocalizedMessage
 
     INFO_WORLDS_LIST("info.worlds-list"),
 
+    INFO_UPDATE_AVAILABLE("info.update-available"),
+
     INFO_PREFIX("info.global.prefix"),
 
 

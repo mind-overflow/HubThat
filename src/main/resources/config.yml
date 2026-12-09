@@ -5,6 +5,7 @@ spawn:
 chat:
   limit-to-worlds-sharing-spawns: false
 update-checker:
+  # Check the latest stable HubThat release on Gitea. Never downloads updates.
   enable: true
 movement-detection:
   enable: true

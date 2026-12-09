@@ -28,3 +28,4 @@ info:
   worldtp:
     teleported: '&eYou have been teleported to world "%w%"!'
   worlds-list: '&3Worlds List:'
+  update-available: '&eHubThat %version% is available: &b%url%'

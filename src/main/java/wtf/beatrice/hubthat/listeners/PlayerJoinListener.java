@@ -8,9 +8,9 @@ import wtf.beatrice.hubthat.HubThat;
 import wtf.beatrice.hubthat.config.ConfigurationStore;
 import wtf.beatrice.hubthat.config.Settings;
 import wtf.beatrice.hubthat.teleport.TeleportService;
+import wtf.beatrice.hubthat.update.UpdateChecker;
 import wtf.beatrice.hubthat.utils.Debugger;
 import wtf.beatrice.hubthat.utils.MessageUtils;
-import wtf.beatrice.hubthat.utils.metrics.UpdateChecker;
 
 public final class PlayerJoinListener implements Listener {
     private final Debugger debugger = new Debugger(getClass().getName());
