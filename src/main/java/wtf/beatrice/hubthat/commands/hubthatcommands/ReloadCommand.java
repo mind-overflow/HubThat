@@ -23,6 +23,6 @@ public final class ReloadCommand {
             messages.send(sender, LocalizedMessage.ERROR_RELOAD_FAILED);
             return;
         }
-        MessageUtils.sendColorizedMessage(sender, "&eReloaded!");
+        messages.send(sender, LocalizedMessage.INFO_CONFIG_RELOADED);
     }
 }

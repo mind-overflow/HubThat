@@ -2,6 +2,7 @@ error:
   console-access-blocked: '&cSorry, but this command is not available via console.'
   already-teleporting: '&cYou are already being teleported!'
   teleport-failed: '&cThe teleport could not be completed.'
+  teleport-chunk-timeout: '&cThe destination took too long to load. Please try again.'
   save-failed: '&cThe location was not saved. Check the server console for details.'
   reload-failed: '&cReload failed. HubThat is still using the previous configuration. Check the server console.'
   hub-not-set: '&cThe hub is not set.'
@@ -28,4 +29,33 @@ info:
   worldtp:
     teleported: '&eYou have been teleported to world "%w%"!'
   worlds-list: '&3Worlds List:'
+  world-list:
+    separator: '&7---------'
+    row: '&3%index%&7: &b%world%&7, type: &e%type%&7, pl: &e%players%&7, diff: &e%difficulty%&7, env: &e%environment%'
+    unknown-type: 'unknown'
+    difficulty:
+      peaceful: '&bpeaceful'
+      easy: '&aeasy'
+      normal: '&enormal'
+      hard: '&chard'
+    environment:
+      normal: '&anormal'
+      nether: '&cnether'
+      end: '&dend'
+  plugin:
+    version: '&6%plugin%&7 version &6%version%&7 for &6Spigot/Paper 1.8+&7.'
+    credits: '&7Coded by &6%authors%&7, &6GNU GPLv3&7.'
+    help-hint: '&7Write &6/%label% help&7 to see plugin commands.'
+    reloaded: '&eReloaded!'
+  help:
+    title: '&8---------&0[&6HubThat Help Page&0]&8---------'
+    info: '&6/%label%&7: show HubThat info'
+    help: '&6/%label% help&7: show this page - &8hubthat.help'
+    reload: '&6/%label% reload&7: reload the config - &8hubthat.reloadconfig'
+    hub: '&6/hub&8 [player]&7: teleport to the hub - &8hubthat.hub'
+    spawn: '&6/spawn &8[world] [player]&7: teleport to a world spawn - &8hubthat.spawn'
+    sethub: '&6/sethub&7: set the server hub - &8hubthat.sethub'
+    setspawn: '&6/setspawn &8[world]&7: set the spawn for a world - &8hubthat.setspawn'
+    worldlist: '&6/worldlist&7: list loaded worlds - &8hubthat.listworlds'
+    worldtp: '&6/worldtp <world>&7: teleport to a world at its vanilla spawn - &8hubthat.gotoworld'
   update-available: '&eHubThat %version% is available: &b%url%'

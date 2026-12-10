@@ -188,7 +188,7 @@ public final class ConfigurationStore {
         String prefix = messages.get(LocalizedMessage.INFO_PREFIX);
         Map<LocalizedMessage, String> rendered = new EnumMap<>(LocalizedMessage.class);
         messages.forEach((key, text) -> rendered.put(key, ChatColor.translateAlternateColorCodes('&',
-                key == LocalizedMessage.INFO_PREFIX ? prefix : prefix + text)));
+                key.usesPrefix() ? prefix + text : text)));
         return rendered;
     }
 

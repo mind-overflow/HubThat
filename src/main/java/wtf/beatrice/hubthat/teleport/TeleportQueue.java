@@ -26,37 +26,56 @@ final class TeleportQueue {
         return pending.get(request.playerId) == request;
     }
 
+    boolean beginPreparation(Request request) {
+        if (!isCurrent(request) || request.phase != Phase.WAITING) return false;
+        request.phase = Phase.PREPARING_CHUNK;
+        request.cancelTimer = null; // The warmup task is the caller; it has already fired.
+        return true;
+    }
+
+    void setTimer(Request request, Runnable cancel) {
+        if (isCurrent(request)) request.cancelTimer = cancel;
+        else cancel.run();
+    }
+
     boolean finish(Request request) {
-        return pending.remove(request.playerId, request);
+        if (!pending.remove(request.playerId, request)) return false;
+        request.cancelTimer();
+        return true;
     }
 
     boolean canCancelOnMove(UUID playerId) {
         Request request = pending.get(playerId);
-        return request != null && request.cancelOnMove;
+        return request != null && request.phase == Phase.WAITING && request.cancelOnMove;
     }
 
     boolean cancel(UUID playerId) {
-        Request request = pending.remove(playerId);
-        if (request == null) return false;
-        if (request.cancelTimer != null) request.cancelTimer.run();
-        return true;
+        Request request = pending.get(playerId);
+        return request != null && finish(request);
     }
 
     void clear() {
-        for (Request request : pending.values()) {
-            if (request.cancelTimer != null) request.cancelTimer.run();
-        }
+        pending.values().forEach(Request::cancelTimer);
         pending.clear();
     }
+
+    private enum Phase { WAITING, PREPARING_CHUNK }
 
     static final class Request {
         private final UUID playerId;
         private final boolean cancelOnMove;
-        Runnable cancelTimer;
+        private Phase phase = Phase.WAITING;
+        private Runnable cancelTimer;
 
         private Request(UUID playerId, boolean cancelOnMove) {
             this.playerId = playerId;
             this.cancelOnMove = cancelOnMove;
+        }
+
+        private void cancelTimer() {
+            Runnable cancel = cancelTimer;
+            cancelTimer = null;
+            if (cancel != null) cancel.run();
         }
     }
 }

@@ -1,87 +1,70 @@
 package wtf.beatrice.hubthat.commands;
 
-import wtf.beatrice.hubthat.HubThat;
 import org.bukkit.Difficulty;
+import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.WorldType;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
-import wtf.beatrice.hubthat.utils.*;
+import wtf.beatrice.hubthat.utils.LocalizedMessage;
+import wtf.beatrice.hubthat.utils.MessageUtils;
+import wtf.beatrice.hubthat.utils.Permissions;
 
-import java.util.logging.Level;
+import java.util.Locale;
 
-public class WorldListCommand implements CommandExecutor
-{
-
-
-    // Initialize the debugger so I can debug the plugin.
-    private final Debugger debugger = new Debugger(getClass().getName());
-
-
-    // Initialize the plugin variable so we can access all of the plugin's data.
-    private final HubThat plugin;
+public final class WorldListCommand implements CommandExecutor {
+    private final Server server;
     private final MessageUtils messages;
 
-    public WorldListCommand(HubThat plugin, MessageUtils messages) {
-        this.plugin = plugin;
+    public WorldListCommand(Server server, MessageUtils messages) {
+        this.server = server;
         this.messages = messages;
     }
 
-
     @Override
-    public boolean onCommand(CommandSender commandSender, Command command, String s, String[] args)
-    {
-        // Log who is using the command.
-        debugger.sendDebugMessage(Level.INFO, "Sender is instance of: " + commandSender.getClass().getName());
-
-
-        // Check if player has permission to list worlds.
-        if(PermissionUtils.playerHasPermission(commandSender, Permissions.WORLD_LIST))
-        {
-            // send the translated title.
-            messages.send(commandSender, LocalizedMessage.INFO_WORLDS_LIST);
-            MessageUtils.sendColorizedMessage(commandSender, "&7---------");
-
-
-            // Iterate through all loaded worlds.
-            int i = 0;
-            for(World currentWorld : plugin.getServer().getWorlds())
-            {
-                i++;
-                // Store world type and difficulty.
-                String worldType = currentWorld.getWorldType().getName().toLowerCase();
-
-                Difficulty difficulty = currentWorld.getDifficulty();
-                String worldDifficulty = difficulty.name().toLowerCase();
-                if(difficulty == Difficulty.PEACEFUL) worldDifficulty = "&b" + worldDifficulty;
-                else if(difficulty == Difficulty.EASY) worldDifficulty = "&a" + worldDifficulty;
-                else if(difficulty == Difficulty.NORMAL) worldDifficulty = "&e" + worldDifficulty;
-                else if(difficulty == Difficulty.HARD) worldDifficulty = "&c" + worldDifficulty;
-
-                World.Environment environment = currentWorld.getEnvironment();
-                String worldEnvironment = environment.name().toLowerCase();
-                if(environment == World.Environment.NETHER) worldEnvironment = "&c" + worldEnvironment;
-                else if(environment == World.Environment.THE_END) worldEnvironment = "&dend";
-                else if(environment == World.Environment.NORMAL) worldEnvironment = "&a" + worldEnvironment;
-
-                // Store player numbers.
-                int playersNumber = currentWorld.getPlayers().size();
-
-                // Send the completed message.
-                MessageUtils.sendColorizedMessage(commandSender, "&3" + i + "&7: &b" + currentWorld.getName() +
-                        "&7, type: &e" + worldType + //type (flat, normal, large biomes)
-                        "&7, pl: &e" + playersNumber + //players
-                        "&7, diff: &e" + worldDifficulty +//difficulty (peaceful, easy, normal, hard)
-                        "&7, env: &e" + worldEnvironment); //environment (normal, nether, the_end)
-            }
-
-            MessageUtils.sendColorizedMessage(commandSender, "&7---------");
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(Permissions.WORLD_LIST.permission)) {
+            messages.send(sender, LocalizedMessage.NO_PERMISSION, "%permission%", Permissions.WORLD_LIST.permission);
+            return true;
         }
-        else // If player doesn't have permissions...
-        {
-            // Tell him.
-            messages.send(commandSender, LocalizedMessage.NO_PERMISSION, "%permission%", Permissions.WORLD_LIST.permission);
+        if (args.length != 0) {
+            messages.send(sender, LocalizedMessage.ERROR_WRONG_USAGE, "%usage%", "/" + label);
+            return true;
         }
+
+        messages.send(sender, LocalizedMessage.INFO_WORLDS_LIST);
+        messages.send(sender, LocalizedMessage.INFO_WORLDS_SEPARATOR);
+        int index = 0;
+        for (World world : server.getWorlds()) {
+            WorldType type = world.getWorldType();
+            String typeName = type == null ? messages.text(LocalizedMessage.INFO_WORLD_TYPE_UNKNOWN)
+                    : type.getName().toLowerCase(Locale.ROOT);
+            messages.send(sender, LocalizedMessage.INFO_WORLDS_ROW,
+                    "%index%", Integer.toString(++index), "%world%", world.getName(), "%type%", typeName,
+                    "%players%", Integer.toString(world.getPlayers().size()),
+                    "%difficulty%", difficulty(world.getDifficulty()), "%environment%", environment(world.getEnvironment()));
+        }
+        messages.send(sender, LocalizedMessage.INFO_WORLDS_SEPARATOR);
         return true;
+    }
+
+    private String difficulty(Difficulty value) {
+        switch (value) {
+            case PEACEFUL: return messages.text(LocalizedMessage.INFO_DIFFICULTY_PEACEFUL);
+            case EASY: return messages.text(LocalizedMessage.INFO_DIFFICULTY_EASY);
+            case NORMAL: return messages.text(LocalizedMessage.INFO_DIFFICULTY_NORMAL);
+            case HARD: return messages.text(LocalizedMessage.INFO_DIFFICULTY_HARD);
+            default: return value.name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    private String environment(World.Environment value) {
+        switch (value) {
+            case NETHER: return messages.text(LocalizedMessage.INFO_ENVIRONMENT_NETHER);
+            case THE_END: return messages.text(LocalizedMessage.INFO_ENVIRONMENT_END);
+            case NORMAL: return messages.text(LocalizedMessage.INFO_ENVIRONMENT_NORMAL);
+            default: return value.name().toLowerCase(Locale.ROOT);
+        }
     }
 }

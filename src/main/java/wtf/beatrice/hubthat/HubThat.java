@@ -2,15 +2,17 @@ package wtf.beatrice.hubthat;
 
 import org.bstats.bukkit.Metrics;
 import org.bstats.charts.SimplePie;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
+import wtf.beatrice.hubthat.commands.CommandCompletions;
 import wtf.beatrice.hubthat.commands.HubThatCommand;
 import wtf.beatrice.hubthat.commands.SetHubCommand;
 import wtf.beatrice.hubthat.commands.SetSpawnCommand;
 import wtf.beatrice.hubthat.commands.TeleportCommand;
 import wtf.beatrice.hubthat.commands.WorldListCommand;
-import wtf.beatrice.hubthat.completers.InfoCompleter;
-import wtf.beatrice.hubthat.completers.SpawnCompleter;
+import wtf.beatrice.hubthat.commands.hubthatcommands.ReloadCommand;
 import wtf.beatrice.hubthat.config.ConfigurationStore;
 import wtf.beatrice.hubthat.config.Settings;
 import wtf.beatrice.hubthat.listeners.PlayerChatListener;
@@ -55,19 +57,16 @@ public class HubThat extends JavaPlugin {
         updateChecker = new UpdateChecker(this, messages);
         teleports = new TeleportService(this, configuration, messages);
         TeleportCommand teleportCommand = new TeleportCommand(getServer(), teleports, messages);
-        SpawnCompleter worlds = new SpawnCompleter();
+        CommandCompletions completions = new CommandCompletions(getServer());
 
-        getCommand("hubthat").setExecutor(new HubThatCommand(this, messages));
-        getCommand("hubthat").setTabCompleter(new InfoCompleter());
-        getCommand("hub").setExecutor(teleportCommand);
-        getCommand("sethub").setExecutor(new SetHubCommand(this, configuration, messages));
-        getCommand("spawn").setExecutor(teleportCommand);
-        getCommand("spawn").setTabCompleter(worlds);
-        getCommand("setspawn").setExecutor(new SetSpawnCommand(this, configuration, messages));
-        getCommand("setspawn").setTabCompleter(worlds);
-        getCommand("worldlist").setExecutor(new WorldListCommand(this, messages));
-        getCommand("worldtp").setExecutor(teleportCommand);
-        getCommand("worldtp").setTabCompleter(worlds);
+        registerCommand("hubthat", new HubThatCommand(getDescription(), messages,
+                sender -> ReloadCommand.reloadCommand(sender, this, messages)), completions);
+        registerCommand("hub", teleportCommand, completions);
+        registerCommand("sethub", new SetHubCommand(this, configuration, messages), completions);
+        registerCommand("spawn", teleportCommand, completions);
+        registerCommand("setspawn", new SetSpawnCommand(this, configuration, messages), completions);
+        registerCommand("worldlist", new WorldListCommand(getServer(), messages), completions);
+        registerCommand("worldtp", teleportCommand, completions);
 
         plugins.registerEvents(new PlayerChatListener(getServer(), configuration), this);
         plugins.registerEvents(new PlayerJoinListener(this, configuration, teleports, updateChecker), this);
@@ -96,6 +95,13 @@ public class HubThat extends JavaPlugin {
     public void reloadSettings() throws IOException {
         configuration.reload();
         updateChecker.setEnabled(settings().checkForUpdates);
+    }
+
+    private void registerCommand(String name, CommandExecutor executor, CommandCompletions completions) {
+        PluginCommand command = getCommand(name);
+        if (command == null) throw new IllegalStateException("Command missing from plugin.yml: " + name);
+        command.setExecutor(executor);
+        command.setTabCompleter(completions);
     }
 
     private Settings settings() {

@@ -1,31 +1,31 @@
 package wtf.beatrice.hubthat.commands.hubthatcommands;
 
+import org.bukkit.command.CommandSender;
 import wtf.beatrice.hubthat.utils.LocalizedMessage;
 import wtf.beatrice.hubthat.utils.MessageUtils;
-import wtf.beatrice.hubthat.utils.PermissionUtils;
 import wtf.beatrice.hubthat.utils.Permissions;
-import org.bukkit.command.CommandSender;
 
-public class HelpCommand
-{
-    public static void infoCommand(CommandSender commandSender, MessageUtils messages)
-    {
-        if(!PermissionUtils.playerHasPermission(commandSender, Permissions.HELP_MESSAGE))
-        {
-            messages.send(commandSender, LocalizedMessage.NO_PERMISSION, "%permission%", Permissions.HELP_MESSAGE.permission);
+public final class HelpCommand {
+    private static final LocalizedMessage[] LINES = {
+            LocalizedMessage.INFO_HELP_TITLE,
+            LocalizedMessage.INFO_HELP_INFO,
+            LocalizedMessage.INFO_HELP_HELP,
+            LocalizedMessage.INFO_HELP_RELOAD,
+            LocalizedMessage.INFO_HELP_HUB,
+            LocalizedMessage.INFO_HELP_SPAWN,
+            LocalizedMessage.INFO_HELP_SET_HUB,
+            LocalizedMessage.INFO_HELP_SET_SPAWN,
+            LocalizedMessage.INFO_HELP_WORLD_LIST,
+            LocalizedMessage.INFO_HELP_WORLD_TP
+    };
+
+    private HelpCommand() {}
+
+    public static void show(CommandSender sender, String label, MessageUtils messages) {
+        if (!sender.hasPermission(Permissions.HELP_MESSAGE.permission)) {
+            messages.send(sender, LocalizedMessage.NO_PERMISSION, "%permission%", Permissions.HELP_MESSAGE.permission);
             return;
         }
-
-        MessageUtils.sendColorizedMessage(commandSender, "&8---------&0[&6HubThat Help Page&0]&8---------");
-        MessageUtils.sendColorizedMessage(commandSender, "&6/hubthat&7: show HubThat Info");
-        MessageUtils.sendColorizedMessage(commandSender, "&6/hubthat help&7: show this page - &8hubthat.help");
-        MessageUtils.sendColorizedMessage(commandSender, "&6/hubthat reload&7: reload the config - &8hubthat.reloadconfig");
-        MessageUtils.sendColorizedMessage(commandSender, "&6/hub&8 [player]&7: teleport to the Hub - &8hubthat.hub");
-        MessageUtils.sendColorizedMessage(commandSender, "&6/spawn &8[world] [player]&7: teleport to current/another world's spawn - &8hubthat.spawn");
-        MessageUtils.sendColorizedMessage(commandSender, "&6/sethub&7: set the server Hub - &8hubthat.sethub");
-        MessageUtils.sendColorizedMessage(commandSender, "&6/setspawn &8[world]&7: set current/another world's Spawn - &8hubthat.setspawn");
-        MessageUtils.sendColorizedMessage(commandSender, "&6/worldlist&7: list all the worlds - &8hubthat.listworlds");
-        MessageUtils.sendColorizedMessage(commandSender, "&6/worldtp <world>&7: teleport to a world - &8hubthat.gotoworld");
-
+        for (LocalizedMessage line : LINES) messages.send(sender, line, "%label%", label);
     }
 }

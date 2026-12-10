@@ -11,8 +11,12 @@ public final class MessageUtils {
         this.configuration = configuration;
     }
 
+    public String text(LocalizedMessage message) {
+        return configuration.snapshot().message(message);
+    }
+
     public void send(CommandSender sender, LocalizedMessage message, String... replacements) {
-        String text = configuration.snapshot().message(message);
+        String text = text(message);
         for (int i = 0; i < replacements.length; i += 2) {
             text = text.replace(replacements[i], replacements[i + 1]);
         }

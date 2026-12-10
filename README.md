@@ -22,9 +22,11 @@ PvP) and Multiverse-Core support.
 Full configuration information and setup guide can be found
 on the official [SpigotMC forum thread](https://www.spigotmc.org/resources/hubthat.1166/).
 
-`/spawn <world>` requires `hubthat.spawn.anotherworld`, even with `hubthat.nospawndelay`. Admins and the console can use `/hub <player>` and `/spawn <world> <player>` with the corresponding `.others` permissions. These commands bypass the countdown and replace the target's pending teleport.
+`/spawn <world>` requires `hubthat.spawn.anotherworld`, even with `hubthat.nospawndelay`. Admins and the console can use `/hub <player>` and `/spawn <world> <player>` with the corresponding `.others` permissions. These commands bypass the countdown and replace the target's pending teleport. Tab completion suggests loaded worlds and online player targets where the command and permissions allow them.
 
-HubThat still reads `config.yml`, `lang.yml`, `hub.yml`, and `spawn.yml` in UTF-8. Missing settings and messages fall back to the bundled defaults without rewriting existing files. Delays must be non-negative integers, `gamemode.mode` must be an integer from 0 to 3, and configured coordinates must be finite numbers. Legacy `global.VERSION` settings are read without renaming `config.yml`.
+With movement detection enabled, changing blocks cancels a delayed teleport only during its countdown. Once Paper starts preparing the destination chunk, movement no longer cancels the request. Chunk preparation times out after 200 server ticks (about 10 seconds at normal tick rate), so the player can retry; a late completion cannot teleport them. On Spigot the plugin still uses the normal synchronous teleport.
+
+HubThat still reads `config.yml`, `lang.yml`, `hub.yml`, and `spawn.yml` in UTF-8. Missing settings and messages fall back to the bundled defaults without rewriting existing files. To translate the help, plugin info, and world list, see `info.help`, `info.plugin`, and `info.world-list` in the [bundled language file](src/main/resources/lang.yml). Delays must be non-negative integers, `gamemode.mode` must be an integer from 0 to 3, and configured coordinates must be finite numbers. Legacy `global.VERSION` settings are read without renaming `config.yml`.
 
 `/hubthat reload` keeps the last working configuration if any of the four files fails to load or validate. At startup, with no working configuration to fall back to, HubThat disables itself and reports the error in the server log. `/sethub` and `/setspawn` publish the new location only after replacing the file atomically. If the destination file was edited outside the plugin, reload it before saving. Destination files that are symbolic links can be read but cannot be replaced by those commands.
 

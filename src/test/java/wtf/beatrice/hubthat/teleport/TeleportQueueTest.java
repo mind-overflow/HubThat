@@ -18,7 +18,7 @@ class TeleportQueueTest {
     void cancelledWarmupCannotConsumeAnImmediateRetry() {
         AtomicInteger cancelled = new AtomicInteger();
         TeleportQueue.Request first = queue.add(playerId, false, true);
-        first.cancelTimer = cancelled::incrementAndGet;
+        queue.setTimer(first, cancelled::incrementAndGet);
 
         assertTrue(queue.canCancelOnMove(playerId));
         assertTrue(queue.cancel(playerId));
@@ -36,7 +36,7 @@ class TeleportQueueTest {
     void duplicateIsRejectedButForcedRequestReplacesIt() {
         AtomicInteger cancelled = new AtomicInteger();
         TeleportQueue.Request first = queue.add(playerId, false, true);
-        first.cancelTimer = cancelled::incrementAndGet;
+        queue.setTimer(first, cancelled::incrementAndGet);
         assertNull(queue.add(playerId, false, false));
         assertTrue(queue.isCurrent(first));
 
@@ -48,16 +48,35 @@ class TeleportQueueTest {
     }
 
     @Test
+    void preparationDisablesMovementCancellationAndFinishCancelsItsTimeout() {
+        AtomicInteger cancelled = new AtomicInteger();
+        TeleportQueue.Request request = queue.add(playerId, false, true);
+        queue.setTimer(request, cancelled::incrementAndGet);
+
+        assertTrue(queue.beginPreparation(request));
+        assertFalse(queue.beginPreparation(request));
+        assertFalse(queue.canCancelOnMove(playerId));
+        assertEquals(0, cancelled.get()); // The countdown already ran.
+        queue.setTimer(request, cancelled::incrementAndGet);
+
+        assertTrue(queue.finish(request));
+        assertEquals(1, cancelled.get());
+        assertFalse(queue.hasPending(playerId));
+    }
+
+    @Test
     void shutdownCancelsTimersAndInvalidatesAlreadyDispatchedRequests() {
         AtomicInteger cancelled = new AtomicInteger();
         TeleportQueue.Request preparingChunk = queue.add(playerId, false, false);
+        assertTrue(queue.beginPreparation(preparingChunk));
+        queue.setTimer(preparingChunk, cancelled::incrementAndGet);
         TeleportQueue.Request waiting = queue.add(UUID.randomUUID(), false, true);
-        waiting.cancelTimer = cancelled::incrementAndGet;
+        queue.setTimer(waiting, cancelled::incrementAndGet);
 
         queue.clear();
 
-        assertEquals(1, cancelled.get());
+        assertEquals(2, cancelled.get());
         assertFalse(queue.finish(preparingChunk));
-        assertFalse(queue.isCurrent(waiting));
+        assertFalse(queue.beginPreparation(waiting));
     }
 }

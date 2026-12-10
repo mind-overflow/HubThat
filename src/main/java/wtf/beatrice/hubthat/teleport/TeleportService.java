@@ -21,6 +21,8 @@ import wtf.beatrice.hubthat.utils.MessageUtils;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.logging.Level;
 
 /** Resolves destinations and runs teleports. Call from the server thread. */
@@ -29,18 +31,26 @@ public final class TeleportService {
 
     private enum Kind { HUB, SPAWN, WORLD }
 
+    static final long CHUNK_TIMEOUT_TICKS = 10L * 20;
+
     private final Plugin plugin;
     private final Server server;
     private final ConfigurationStore configuration;
     private final MessageUtils messages;
     private final TeleportQueue queue = new TeleportQueue();
-    private final PaperChunkLoader chunks = new PaperChunkLoader();
+    private final Function<Location, CompletableFuture<?>> prepareChunk;
 
     public TeleportService(Plugin plugin, ConfigurationStore configuration, MessageUtils messages) {
+        this(plugin, configuration, messages, new PaperChunkLoader()::prepare);
+    }
+
+    TeleportService(Plugin plugin, ConfigurationStore configuration, MessageUtils messages,
+                    Function<Location, CompletableFuture<?>> prepareChunk) {
         this.plugin = plugin;
         this.server = plugin.getServer();
         this.configuration = configuration;
         this.messages = messages;
+        this.prepareChunk = prepareChunk;
     }
 
     public void hub(CommandSender actor, Player player, Mode mode) {
@@ -105,7 +115,7 @@ public final class TeleportService {
         if (ticks > 0) {
             try {
                 BukkitTask task = server.getScheduler().runTaskLater(plugin, operation::start, ticks);
-                request.cancelTimer = task::cancel;
+                queue.setTimer(request, task::cancel);
             } catch (RuntimeException error) {
                 operation.complete(error);
                 return;
@@ -168,22 +178,29 @@ public final class TeleportService {
         }
 
         void start() {
-            if (!queue.isCurrent(request)) return;
-            request.cancelTimer = null;
+            if (!queue.beginPreparation(request)) return;
             if (!canTeleport() || !worldAvailable()) {
                 complete(null);
                 return;
             }
             CompletableFuture<?> preparation;
             try {
-                preparation = chunks.prepare(destination);
+                preparation = prepareChunk.apply(destination);
+                if (preparation != null) {
+                    BukkitTask timeout = server.getScheduler().runTaskLater(plugin, this::timedOut, CHUNK_TIMEOUT_TICKS);
+                    queue.setTimer(request, timeout::cancel);
+                }
             } catch (RuntimeException error) {
                 complete(error);
                 return;
             }
-            // Prepare the chunk, not the teleport itself; a stale future must never move a player.
+            // Only prepare the chunk. A late future must never move the player or clear a newer request.
             if (preparation == null) complete(null);
             else preparation.whenComplete((chunk, error) -> onServerThread(() -> complete(error)));
+        }
+
+        private void timedOut() {
+            complete(new TimeoutException("Destination chunk did not load within " + CHUNK_TIMEOUT_TICKS + " ticks"));
         }
 
         private void complete(Throwable error) {
@@ -191,6 +208,11 @@ public final class TeleportService {
             if (!queue.finish(request) || !canTeleport()) return;
             if (!worldAvailable()) {
                 if (notifyActor()) messages.send(actor, LocalizedMessage.ERROR_WORLD_NOT_EXISTING, "%w%", destinationWorld.getName());
+                return;
+            }
+            if (error instanceof TimeoutException) {
+                if (notifyActor()) messages.send(actor, LocalizedMessage.ERROR_TELEPORT_CHUNK_TIMEOUT);
+                plugin.getLogger().warning("Teleport for " + player.getName() + ": " + error.getMessage());
                 return;
             }
             if (error != null) {
