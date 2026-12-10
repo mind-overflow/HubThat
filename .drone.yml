@@ -6,11 +6,11 @@ platform:
 
 steps:
   - name: java8
-    image: maven:3.9.11-eclipse-temurin-8
+    image: maven:3.10.2-eclipse-temurin-8
     commands:
       - mvn -B -ntp clean verify
 
   - name: java25
-    image: maven:3.9.11-eclipse-temurin-25
+    image: maven:3.10.2-eclipse-temurin-25
     commands:
       - mvn -B -ntp clean verify
